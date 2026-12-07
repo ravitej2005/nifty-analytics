@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test ../frontend/chart-adapter.test.js ../frontend/dashboard-view.test.js ../frontend/engine.test.js ../frontend/engine-controlled-levels.test.js src/*.test.js src/market-data/*.test.js src/market-data/upstox-v3/*.test.js src/persistence/*.test.js",
+    "test": "node --test ../frontend/chart-adapter.test.js ../frontend/dashboard-view.test.js ../frontend/engine.test.js ../frontend/engine-controlled-levels.test.js ../frontend/page-isolation.test.js ../frontend/theme.test.js src/*.test.js src/market-data/*.test.js src/market-data/upstox-v3/*.test.js src/persistence/*.test.js",
     "start": "node --env-file=.env src/server.js",
     "dev": "nodemon src/server.js",
     "diagnose:password-hash": "node scripts/password-hash-diagnostic.js"
