@@ -1,0 +1,6 @@
+'use strict';
+const test = require('node:test'); const assert = require('node:assert/strict');
+const { UpstoxHistoricalClient, normaliseProviderCandle, INTRADAY_PATH } = require('./upstox-historical-client');
+const { NIFTY_50_INSTRUMENT_KEY, CANDLE_SOURCES } = require('./contracts');
+test('normalises explicit-offset provider candles without inventing volume or OI', () => { const candle = normaliseProviderCandle(['2025-01-15T09:15:00+05:30', '100', '102', '99', '101']); assert.equal(candle.timestamp, Date.UTC(2025, 0, 15, 3, 45)); assert.equal(candle.volume, null); assert.equal(candle.openInterest, null); assert.equal(candle.source, CANDLE_SOURCES.HISTORICAL); });
+test('uses official intraday V3 path with server-only authorization header', async () => { let request; const client = new UpstoxHistoricalClient({ token: 'test-token', fetchImpl: async (url, options) => { request = { url, options }; return { ok: true, json: async () => ({ data: { candles: [['2025-01-15T09:15:00+05:30', 100, 102, 99, 101, 10]] } }) }; } }); const rows = await client.intraday(); assert.match(request.url, new RegExp(INTRADAY_PATH(NIFTY_50_INSTRUMENT_KEY).replace(/[|]/g, '%7C'))); assert.equal(request.options.headers.Authorization, 'Bearer test-token'); assert.equal(rows.length, 1); });

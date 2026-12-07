@@ -1,0 +1,26 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test ../frontend/chart-adapter.test.js ../frontend/dashboard-view.test.js ../frontend/engine.test.js ../frontend/engine-controlled-levels.test.js src/*.test.js src/market-data/*.test.js src/market-data/upstox-v3/*.test.js src/persistence/*.test.js",
+    "start": "node --env-file=.env src/server.js",
+    "dev": "nodemon src/server.js",
+    "diagnose:password-hash": "node scripts/password-hash-diagnostic.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "engines": { "node": ">=24.0.0" },
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0",
+    "lightweight-charts": "4.2.3",
+    "protobufjs": "7.2.6",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
