@@ -6,6 +6,12 @@ const OPENING_START_MINUTE_IST = 9 * 60 + 15;
 const MARKET_CLOSE_MINUTE_IST = 15 * 60 + 30;
 const IST_TIME_ZONE = 'Asia/Kolkata';
 
+function calendarDateFor(timestamp) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: IST_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function sessionStartFor(timestamp) {
   if (!Number.isFinite(timestamp)) throw new TypeError('timestamp must be an epoch millisecond value.');
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: IST_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(timestamp));
@@ -117,6 +123,8 @@ class LiveAnalysisSession {
     return {
       actualDataQualified: this.metrics.acceptedCandles > 0,
       source: this.metrics.acceptedCandles > 0 ? 'Upstox V3 actual NIFTY 50 market data' : 'Actual Upstox data unavailable — no completed accepted candle received.',
+      sessionDate: this.sessionStartTimestamp == null ? calendarDateFor(this.now()) : calendarDateFor(this.sessionStartTimestamp),
+      activeSessionDate: this.sessionStartTimestamp == null ? null : calendarDateFor(this.sessionStartTimestamp),
       sessionStartTimestamp: this.sessionStartTimestamp,
       sessionClosed: this.sessionClosed,
       oneMinuteCandles: this.candles.map(candle => ({ ...candle })),
@@ -150,4 +158,4 @@ class LiveAnalysisSession {
   }
 }
 
-module.exports = { LiveAnalysisSession, sessionStartFor, sessionCloseFor, isWithinMarketSession, incompleteWarning, IST_TIME_ZONE };
+module.exports = { LiveAnalysisSession, calendarDateFor, sessionStartFor, sessionCloseFor, isWithinMarketSession, incompleteWarning, IST_TIME_ZONE };

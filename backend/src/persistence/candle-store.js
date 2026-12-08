@@ -58,6 +58,12 @@ function sessionDateFor(timestamp) {
 }
 
 function sourceRank(source) { return source === 'historical_upstox_v3' ? 2 : source === 'live_ltpc_derived' ? 1 : 0; }
+function retentionCutoffDate(timestamp, retainedCalendarDays = 30) {
+  if (!Number.isFinite(timestamp) || !Number.isInteger(retainedCalendarDays) || retainedCalendarDays < 1) throw new TypeError('A timestamp and positive retained calendar-day count are required.');
+  const current = sessionDateFor(timestamp); const [year, month, day] = current.split('-').map(Number);
+  const cutoff = new Date(Date.UTC(year, month - 1, day - (retainedCalendarDays - 1)));
+  return cutoff.toISOString().slice(0, 10);
+}
 
 class CandleStore {
   constructor({ directory = process.env.NIFTY_DATA_DIR || DEFAULT_DATA_DIRECTORY, filename = DATABASE_FILENAME, now = () => new Date().toISOString() } = {}) {
@@ -135,6 +141,22 @@ class CandleStore {
       .map(row => ({ ...row, instrumentKey, volume: row.volume == null ? null : row.volume, openInterest: row.openInterest == null ? null : row.openInterest, completed: true }));
   }
   listGaps({ instrumentKey, sessionDate }) { this.#requireOpen(); return this.db.prepare(`SELECT timestamp, status, detected_at AS detectedAt, resolved_at AS resolvedAt FROM data_gaps WHERE instrument_key=? AND session_date=? AND status='missing' ORDER BY timestamp`).all(instrumentKey, sessionDate); }
+  pruneSessionsBefore({ instrumentKey, cutoffDate }) {
+    this.#requireOpen();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoffDate)) throw new TypeError('Retention cutoff must be a YYYY-MM-DD date.');
+    const expired = this.db.prepare('SELECT session_date AS sessionDate FROM trading_sessions WHERE instrument_key=? AND session_date<? ORDER BY session_date').all(instrumentKey, cutoffDate).map(row => row.sessionDate);
+    if (!expired.length) return { cutoffDate, deletedSessionDates: [] };
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const removeCandles = this.db.prepare('DELETE FROM one_minute_candles WHERE instrument_key=? AND session_date<?');
+      const removeGaps = this.db.prepare('DELETE FROM data_gaps WHERE instrument_key=? AND session_date<?');
+      const clearExpiredCheckpoint = this.db.prepare('DELETE FROM recovery_checkpoints WHERE instrument_key=? AND session_date<?');
+      const removeSessions = this.db.prepare('DELETE FROM trading_sessions WHERE instrument_key=? AND session_date<?');
+      removeCandles.run(instrumentKey, cutoffDate); removeGaps.run(instrumentKey, cutoffDate); clearExpiredCheckpoint.run(instrumentKey, cutoffDate); removeSessions.run(instrumentKey, cutoffDate);
+      this.db.exec('COMMIT');
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+    return { cutoffDate, deletedSessionDates: expired };
+  }
   listSessions(instrumentKey) { this.#requireOpen(); return this.db.prepare(`SELECT session_date AS sessionDate, session_start_timestamp AS sessionStartTimestamp, session_close_timestamp AS sessionCloseTimestamp FROM trading_sessions WHERE instrument_key=? ORDER BY session_date DESC`).all(instrumentKey); }
   saveCheckpoint({ instrumentKey, sessionDate = null, lastProcessedCandleTimestamp = null, recoveryState, lastSuccessfulRecoveryAt = null }) { this.#requireOpen(); this.db.prepare(`INSERT INTO recovery_checkpoints(instrument_key, session_date, last_processed_candle_timestamp, recovery_state, last_successful_recovery_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(instrument_key) DO UPDATE SET session_date=excluded.session_date,last_processed_candle_timestamp=excluded.last_processed_candle_timestamp,recovery_state=excluded.recovery_state,last_successful_recovery_at=excluded.last_successful_recovery_at,updated_at=excluded.updated_at`).run(instrumentKey, sessionDate, lastProcessedCandleTimestamp, recoveryState, lastSuccessfulRecoveryAt, this.now()); }
@@ -142,4 +164,4 @@ class CandleStore {
   migrationVersion() { this.#requireOpen(); return this.db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version || 0; }
 }
 
-module.exports = { CandleStore, DEFAULT_DATA_DIRECTORY, DATABASE_FILENAME, SCHEMA_VERSION, sessionDateFor, sourceRank };
+module.exports = { CandleStore, DEFAULT_DATA_DIRECTORY, DATABASE_FILENAME, SCHEMA_VERSION, sessionDateFor, retentionCutoffDate, sourceRank };

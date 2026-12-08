@@ -19,7 +19,7 @@ const { hashPassword } = require('./src/auth');
 console.log(hashPassword('choose a long private password'));
 ```
 
-Set the output as `NIFTY_APP_PASSWORD_HASH` using your private server environment configuration. The server does not load local credential files, including `backend/.env`. Password sign-in has a per-client rate limit. `/` redirects unauthenticated visitors to `/private-session`; logout invalidates the server-side session.
+Set the output as `NIFTY_APP_PASSWORD_HASH` using your private server environment configuration. For local development, `npm start` loads the ignored `backend/.env` through Node's `--env-file=.env`; use externally injected environment variables for managed deployment. Password sign-in has a per-client rate limit. `/` redirects unauthenticated visitors to `/private-session`; logout invalidates the server-side session.
 
 Before starting, validate only the configured hash structure (the command never prints the hash or a password):
 
@@ -28,13 +28,14 @@ cd ~/MySpace/projects/nifty-analytics/backend
 npm run diagnose:password-hash
 ```
 
-A valid injected hash reports `{"configured":true,"valid":true,"reason":null}`. If it reports `missing`, configure `NIFTY_APP_PASSWORD_HASH` in the actual process manager, shell, container, or service environment that launches `npm start`; placing it only in `backend/.env` is not sufficient.
+A valid configured hash reports `{"configured":true,"valid":true,"reason":null}`. If it reports `missing`, configure `NIFTY_APP_PASSWORD_HASH` in the environment that launches the process, or in the ignored `backend/.env` when using the local `npm start` command.
 
 ## Market data and recovery
 
 - Upstox credentials stay server-side and are separate from the client password.
 - Live activation remains guarded by both existing server-side confirmation flags. Disabled gates make zero provider calls.
 - SQLite canonical storage defaults to `backend/data/nifty-analytics.sqlite`; set `NIFTY_DATA_DIR` for another private durable directory. Existing data is never reset by normal startup.
+- Local sessions use a fixed rolling retention window of the latest 30 Asia/Kolkata calendar dates, including today; cleanup runs at startup and daily rollover.
 - Storage uses WAL, foreign keys, migrations, transactions, unique candle identities, historical-over-live precedence, and durable gap records.
 - The backend lifecycle manager—not the browser—owns connection/recovery scheduling. Browser polling never starts a provider connection.
 - Only finalized one-minute candles persist. A later-minute accepted tick finalizes the prior minute; no current minute or missing OHLC is fabricated.
@@ -59,12 +60,16 @@ TradingView Lightweight Charts™ is subject to its [Apache 2.0 licence](https:/
 
 ## Local operation
 
+Node **24 or newer** is required because SQLite persistence uses Node's built-in `node:sqlite` module. Use the committed lockfile for a reproducible install:
+
 ```bash
 cd ~/MySpace/projects/nifty-analytics/backend
-npm install
+npm ci
 npm test
 npm start
 ```
+
+`npm run dev` is available for local development and uses the same ignored `.env` configuration file as `npm start`.
 
 Open `http://localhost:3000`. The server intentionally accepts only loopback host values. For future deployment, use TLS, secure cookie configuration, durable SQLite storage, controlled access, and provider-policy confirmation. Deployment is not performed by this project.
 

@@ -18,7 +18,8 @@ const { verifyPassword, passwordHashDiagnostic, LoginLimiter } = require('./auth
 const PRIVATE_SESSION_COOKIE = 'nifty_private_session';
 
 function sessionFromRequest(req) { return req.get('Cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith(`${PRIVATE_SESSION_COOKIE}=`))?.slice(PRIVATE_SESSION_COOKIE.length + 1); }
-function activeSession(req, sessions, now = Date.now()) { const session = sessionFromRequest(req); const expiresAt = sessions.get(session); if (!expiresAt || expiresAt <= now) { if (session) sessions.delete(session); return false; } return true; }
+function pruneExpiredSessions(sessions, now = Date.now()) { for (const [session, expiresAt] of sessions) if (expiresAt <= now) sessions.delete(session); }
+function activeSession(req, sessions, now = Date.now()) { pruneExpiredSessions(sessions, now); const session = sessionFromRequest(req); const expiresAt = sessions.get(session); if (!expiresAt) return false; return true; }
 function privateApiAuthorizer(sessions, now = Date.now) { return (req, res, next) => { if (!activeSession(req, sessions, now())) return res.status(401).json({ success: false, message: 'Private access is required.' }); next(); }; }
 function noStore(res) { res.set('Cache-Control', 'no-store, private'); res.set('Pragma', 'no-cache'); }
 function secureCookieEnabled() { return process.env.NODE_ENV === 'production'; }
@@ -43,7 +44,7 @@ function createApp({ marketDataStatus = createMarketDataStatus(), liveAnalysisSe
   app.get('/styles.css', (req, res) => res.sendFile(path.join(frontendDirectory, 'styles.css')));
   app.get('/private-session', (req, res) => activeSession(req, sessions, now()) ? res.redirect('/') : res.type('html').send(loginPage()));
   app.post('/api/private-session', (req, res) => {
-    noStore(res);
+    noStore(res); pruneExpiredSessions(sessions, now());
     if (!loginLimiter.allowed(req)) return res.status(429).type('html').send('<!doctype html><title>Try again later</title><p>Too many sign-in attempts. Please try again later.</p>');
     const password = req.body?.password;
     if (!verifyPassword(password, passwordHash)) { loginLimiter.recordFailure(req); return res.status(401).type('html').send('<!doctype html><title>Sign in denied</title><p>Incorrect password. <a href="/private-session">Try again</a>.</p>'); }
@@ -85,4 +86,4 @@ function startServer({ store = null, service = null, installSignalHandlers = tru
   return server;
 }
 if (require.main === module) startServer();
-module.exports = { createApp, startServer, privateApiAuthorizer, PRIVATE_SESSION_COOKIE, activeSession, historySnapshot, sessionCookieOptions };
+module.exports = { createApp, startServer, privateApiAuthorizer, PRIVATE_SESSION_COOKIE, activeSession, pruneExpiredSessions, historySnapshot, sessionCookieOptions };

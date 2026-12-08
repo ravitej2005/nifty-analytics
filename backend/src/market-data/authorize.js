@@ -1,8 +1,8 @@
 'use strict';
 
 // Manual server-side authorization diagnostic. It deliberately never prints the
-// response payload, token, or one-time WebSocket URL.
-require('dotenv').config();
+// response payload, token, or one-time WebSocket URL. Configuration must be
+// supplied by the caller's server environment; this utility never reads .env.
 
 async function testUpstoxAuthorization() {
   const token = process.env.UPSTOX_ANALYTICS_TOKEN;

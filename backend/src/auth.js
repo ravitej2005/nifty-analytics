@@ -42,8 +42,9 @@ function verifyPassword(password, encoded) {
 class LoginLimiter {
   constructor({ now = Date.now, windowMs = 15 * 60_000, maxAttempts = 5 } = {}) { this.now = now; this.windowMs = windowMs; this.maxAttempts = maxAttempts; this.attempts = new Map(); }
   #key(request) { return request.ip || request.socket?.remoteAddress || 'unknown'; }
-  allowed(request) { const entry = this.attempts.get(this.#key(request)); return !entry || entry.resetAt <= this.now() || entry.count < this.maxAttempts; }
-  recordFailure(request) { const key = this.#key(request); const previous = this.attempts.get(key); const entry = !previous || previous.resetAt <= this.now() ? { count: 0, resetAt: this.now() + this.windowMs } : previous; entry.count += 1; this.attempts.set(key, entry); }
+  pruneExpired() { const timestamp = this.now(); for (const [key, entry] of this.attempts) if (entry.resetAt <= timestamp) this.attempts.delete(key); }
+  allowed(request) { this.pruneExpired(); const entry = this.attempts.get(this.#key(request)); return !entry || entry.count < this.maxAttempts; }
+  recordFailure(request) { this.pruneExpired(); const key = this.#key(request); const previous = this.attempts.get(key); const entry = !previous ? { count: 0, resetAt: this.now() + this.windowMs } : previous; entry.count += 1; this.attempts.set(key, entry); }
   clear(request) { this.attempts.delete(this.#key(request)); }
 }
 
