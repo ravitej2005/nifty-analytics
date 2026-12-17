@@ -28,6 +28,10 @@ class UpstoxHistoricalClient {
     return candles.map(row => normaliseProviderCandle(row)).sort((a, b) => a.timestamp - b.timestamp);
   }
   intraday(instrumentKey = NIFTY_50_INSTRUMENT_KEY) { return this.#request(INTRADAY_PATH(instrumentKey)); }
-  historical({ instrumentKey = NIFTY_50_INSTRUMENT_KEY, fromDate, toDate }) { return this.#request(HISTORICAL_PATH(instrumentKey, toDate, fromDate)); }
+  historical({ instrumentKey = NIFTY_50_INSTRUMENT_KEY, fromDate, toDate }) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate || '') || !/^\d{4}-\d{2}-\d{2}$/.test(toDate || '')) throw new TypeError('Historical candle dates must use YYYY-MM-DD.');
+    return this.#request(HISTORICAL_PATH(instrumentKey, toDate, fromDate));
+  }
+  sessionDate(instrumentKey = NIFTY_50_INSTRUMENT_KEY, sessionDate) { return this.historical({ instrumentKey, fromDate: sessionDate, toDate: sessionDate }); }
 }
 module.exports = { UpstoxHistoricalClient, API_BASE, INTRADAY_PATH, HISTORICAL_PATH, normaliseProviderCandle, parseTimestamp, redactError };

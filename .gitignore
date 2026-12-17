@@ -21,6 +21,7 @@ backend/.env.*
 # Durable local market data, SQLite journals, exports, and recovery state.
 backend/data/
 data/
+docs/
 *.sqlite
 *.sqlite3
 *.db
@@ -46,6 +47,8 @@ coverage/
 .cache/
 .tmp/
 tmp/
+*.tmp
+*.temp
 *.log
 npm-debug.log*
 yarn-debug.log*

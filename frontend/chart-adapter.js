@@ -13,10 +13,13 @@ function chartData(candles) {
   return [...byTimestamp.entries()].sort(([left], [right]) => left - right).map(([, candle]) => candle);
 }
 
-function formatChartTime(time) {
+function formatChartTime(time, compact = false) {
   const seconds = typeof time === 'number' ? time : time?.timestamp;
   if (!Number.isFinite(seconds)) return '';
-  return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(seconds * 1000));
+  const options = compact
+    ? { hour: '2-digit', minute: '2-digit', hour12: false }
+    : { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false };
+  return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options }).format(new Date(seconds * 1000));
 }
 
 function candleForLevel(twoMinuteCandles, level) {
@@ -39,11 +42,18 @@ function nextBarSpacing(current, direction) {
   return direction === 'in' ? Math.min(30, value + 2) : Math.max(2, value - 2);
 }
 
+function visibleCandleRange(candleCount, visibleBars = 36) {
+  if (!Number.isFinite(candleCount) || candleCount < 1) return null;
+  const count = Math.floor(candleCount);
+  const bars = Number.isFinite(visibleBars) ? Math.max(1, Math.floor(visibleBars)) : 36;
+  return { from: Math.max(0, count - bars), to: count + 2 };
+}
+
 function tooltipData(point, epochSeconds) {
   if (!point || !Number.isFinite(epochSeconds)) return null;
   return { timestamp: epochSeconds * 1000, open: point.open, high: point.high, low: point.low, close: point.close, volume: Number.isFinite(point.volume) && point.volume > 0 ? point.volume : null, direction: point.close >= point.open ? 'Bullish' : 'Bearish' };
 }
 
-const chartAdapterApi = { chartData, formatChartTime, candleForLevel, dataChange, nextBarSpacing, tooltipData };
+const chartAdapterApi = { chartData, formatChartTime, candleForLevel, dataChange, nextBarSpacing, visibleCandleRange, tooltipData };
 if (typeof module !== 'undefined' && module.exports) module.exports = chartAdapterApi;
 if (typeof window !== 'undefined') window.NiftyAnalyticsChart = chartAdapterApi;

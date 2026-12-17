@@ -28,7 +28,9 @@ function sessionCookieOptions(sessionTtlMs) { return { httpOnly: true, sameSite:
 function historySnapshot(store, sessionDate) {
   const candles = store.listCandles({ instrumentKey: NIFTY_50_INSTRUMENT_KEY, sessionDate });
   const session = new LiveAnalysisSession();
-  session.rebuildFromCompletedCandles(candles);
+  // A retained session is never a live transport view. Reconstruct with the
+  // shared engine while explicitly preserving its closed historical lifecycle.
+  session.rebuildFromCompletedCandles(candles, { sessionClosed: true });
   const snapshot = session.publicSnapshot();
   return { ...snapshot, sessionDate, historical: true, unresolvedGaps: store.listGaps({ instrumentKey: NIFTY_50_INSTRUMENT_KEY, sessionDate }) };
 }

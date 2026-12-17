@@ -1,78 +1,209 @@
-# NIFTY 50 Private Analytics
+# NIFTY 50 Analytics
 
-A private, single-client NIFTY 50 market-analysis application. It stores canonical finalized one-minute candles locally, reconstructs the shared analysis engine after restart, and presents completed two-minute analysis candles. It does **not** place orders, manage portfolios, offer public registration, or expose provider credentials/data publicly.
+A Node.js-based NIFTY 50 market analytics application that collects market data, reconstructs finalized market candles, and presents market levels and historical session analysis.
 
-## Private sign-in
+The application uses Upstox market data, SQLite persistence, and TradingView Lightweight Charts to provide live and historical market analysis.
 
-The application uses one memorable application password, separate from Upstox credentials. The browser submits it only to the same-origin sign-in endpoint; the server verifies an `scrypt` password hash and creates an HttpOnly, SameSite=Strict server-side session.
+**Copyright © 2026 Ravitej Mulay. All rights reserved.**
 
-Configure the server with a password hash, never plaintext:
+This repository is publicly available for viewing purposes only. No permission is granted to copy, modify, distribute, publish, or commercially use this software without prior written permission from the copyright holder.
 
-```dotenv
-NIFTY_APP_PASSWORD_HASH=scrypt$...
+## Features
+
+- Live NIFTY 50 market-data integration through Upstox V3 WebSocket.
+- Finalized one-minute candle processing.
+- Completed two-minute analysis candles.
+- Historical market-session recovery.
+- SQLite-based persistent candle storage.
+- Historical session browsing and analysis.
+- Opening reference, confirmed highs and lows, and pending levels.
+- Interactive candlestick charts.
+- Mobile-responsive dashboard.
+- Authenticated application access.
+- Automatic historical data retention.
+
+## Repository Structure
+
+```text
+backend/
+  scripts/
+  src/
+    market-data/
+    upstox-v3/
+    persistence/
+  data/                 Runtime database (ignored)
+  package.json
+  package-lock.json
+
+frontend/
+  app.js
+  engine.js
+  chart-adapter.js
+  index.html
+  styles.css
+  *.test.js
+
+README.md
 ```
 
-Generate a hash locally with Node 24+ without placing the password in a shell history file:
+The backend serves the static frontend and provides the application's APIs. There is no separate frontend build process.
 
-```js
-const { hashPassword } = require('./src/auth');
-console.log(hashPassword('choose a long private password'));
-```
+## Technology Stack
 
-Set the output as `NIFTY_APP_PASSWORD_HASH` using your private server environment configuration. For local development, `npm start` loads the ignored `backend/.env` through Node's `--env-file=.env`; use externally injected environment variables for managed deployment. Password sign-in has a per-client rate limit. `/` redirects unauthenticated visitors to `/private-session`; logout invalidates the server-side session.
+- Node.js 24+
+- Express
+- SQLite (`node:sqlite`)
+- Upstox V3 API and WebSocket
+- Protocol Buffers
+- TradingView Lightweight Charts
+- HTML, CSS, and JavaScript
 
-Before starting, validate only the configured hash structure (the command never prints the hash or a password):
+## Application Overview
+
+### Today
+
+Displays the current market-data state, completed candles, opening reference, confirmed and pending market levels, recovery status, and two-minute analysis chart.
+
+### Sessions / History
+
+Displays previously stored market sessions and reconstructs historical analysis using the shared analysis engine.
+
+### Data Status
+
+Provides operational information, including connection state, accepted tick timestamps, candle timestamps, recovery status, and unresolved missing-minute records.
+
+## Configuration
+
+For local development, copy the example environment file:
 
 ```bash
-cd ~/MySpace/projects/nifty-analytics/backend
-npm run diagnose:password-hash
+cd backend
+cp .env.example .env
 ```
 
-A valid configured hash reports `{"configured":true,"valid":true,"reason":null}`. If it reports `missing`, configure `NIFTY_APP_PASSWORD_HASH` in the environment that launches the process, or in the ignored `backend/.env` when using the local `npm start` command.
+Configure the required environment variables:
 
-## Market data and recovery
+| Variable | Description |
+|---|---|
+| `NIFTY_APP_PASSWORD_HASH` | Application password verifier |
+| `UPSTOX_ANALYTICS_TOKEN` | Server-side Upstox credential |
+| `UPSTOX_LIVE_ACTIVATION_CONFIRMED` | Live-data activation confirmation |
+| `UPSTOX_PROVIDER_PERMISSION_CONFIRMED` | Provider-permission confirmation |
+| `NIFTY_DATA_DIR` | Optional persistent SQLite directory |
+| `HOST` | Server listener host |
+| `PORT` | Server port |
+| `NODE_ENV` | Runtime environment |
 
-- Upstox credentials stay server-side and are separate from the client password.
-- Live activation remains guarded by both existing server-side confirmation flags. Disabled gates make zero provider calls.
-- SQLite canonical storage defaults to `backend/data/nifty-analytics.sqlite`; set `NIFTY_DATA_DIR` for another private durable directory. Existing data is never reset by normal startup.
-- Local sessions use a fixed rolling retention window of the latest 30 Asia/Kolkata calendar dates, including today; cleanup runs at startup and daily rollover.
-- Storage uses WAL, foreign keys, migrations, transactions, unique candle identities, historical-over-live precedence, and durable gap records.
-- The backend lifecycle manager—not the browser—owns connection/recovery scheduling. Browser polling never starts a provider connection.
-- Only finalized one-minute candles persist. A later-minute accepted tick finalizes the prior minute; no current minute or missing OHLC is fabricated.
-- Historical recovery reconciles current-session completed candles and buffered finalized live candles, then rebuilds the existing shared analysis engine.
-- Recovery remains incomplete while any required completed minute is missing. A connected socket is not treated as a complete recovery.
+Never commit real credentials, passwords, tokens, or `.env` files.
 
-## Product pages
+Live market-data activation requires both confirmation flags to be enabled. Keep them disabled until the necessary provider permission has been obtained.
 
-After sign-in, **Today** is the default page. It shows current accepted tick, completed canonical candles, opening reference, confirmed/pending levels, recovery state, and a two-minute analysis chart.
+## Local Setup
 
-**Sessions / History** lists persisted dates and rebuilds each selected date with the same shared engine. Historical sessions are explicitly labelled historical and never mixed with today’s live snapshot. Incomplete saved sessions retain their unresolved-gap warning.
-
-**Data status** contains operational details: transport state, accepted tick time/age, unfinished minute, canonical/analysis timestamps, recovery time, and unresolved missing-minute timestamps.
-
-Before open, after close, weekends, and holidays, the UI retains completed stored sessions and reports market/recovery state without presenting old data as current live data. Market status is derived by the backend lifecycle/market-information integration; the UI does not invent a market schedule.
-
-## Chart controls
-
-The chart uses [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/) (pinned package version) for completed two-minute candles. It supports crosshair OHLC inspection, wheel/touch scaling where supported, drag scrolling, zoom buttons, fit-to-session, and Return to Live. Zoom affects only the visible time range; it never changes the two-minute interval or analysis calculations. New candles extend the chart when viewing live; scrolling back preserves the chosen view until Return to Live.
-
-TradingView Lightweight Charts™ is subject to its [Apache 2.0 licence](https://github.com/tradingview/lightweight-charts/blob/master/LICENSE).
-
-## Local operation
-
-Node **24 or newer** is required because SQLite persistence uses Node's built-in `node:sqlite` module. Use the committed lockfile for a reproducible install:
+Requirements: Node.js 24 or newer.
 
 ```bash
-cd ~/MySpace/projects/nifty-analytics/backend
+cd backend
 npm ci
 npm test
 npm start
 ```
 
-`npm run dev` is available for local development and uses the same ignored `.env` configuration file as `npm start`.
+Open:
 
-Open `http://localhost:3000`. The server intentionally accepts only loopback host values. For future deployment, use TLS, secure cookie configuration, durable SQLite storage, controlled access, and provider-policy confirmation. Deployment is not performed by this project.
+```text
+http://localhost:3000
+```
 
-## Backup
+The application uses an authenticated sign-in endpoint and server-side sessions.
 
-Stop the backend before copying `nifty-analytics.sqlite` and any corresponding `-wal` / `-shm` files. Restore only while the backend is stopped. Do not run more than one backend process against the same SQLite database.
+## Data Storage
+
+SQLite is used for persistent market-candle storage.
+
+The default database location is:
+
+```text
+backend/data/nifty-analytics.sqlite
+```
+
+The data directory can be changed using `NIFTY_DATA_DIR`.
+
+The application includes:
+
+- SQLite WAL mode.
+- Database migrations.
+- Foreign-key enforcement.
+- Transactional persistence.
+- Unique candle identities.
+- Historical-over-live precedence.
+- Durable missing-data records.
+- Retention of the latest 30 Asia/Kolkata calendar dates.
+
+Only finalized one-minute candles are persisted. Missing OHLC values are not fabricated.
+
+## Historical Recovery
+
+The backend manages market-data recovery and connection lifecycle.
+
+Historical recovery reconciles completed market candles with stored data and rebuilds the shared analysis engine. Recovery remains incomplete when required market data is missing.
+
+The browser does not initiate provider connections.
+
+## Charts
+
+The application uses [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) for interactive two-minute candlestick charts.
+
+Chart functionality includes:
+
+- Crosshair OHLC inspection.
+- Time-range zooming.
+- Drag scrolling.
+- Fit-to-session.
+- Return to Live.
+
+TradingView Lightweight Charts™ is distributed under the Apache 2.0 license. See its [license](https://github.com/tradingview/lightweight-charts/blob/master/LICENSE).
+
+## Testing
+
+Run the complete test suite:
+
+```bash
+cd backend
+npm test
+```
+
+The tests cover backend functionality, market-data processing, persistence, recovery, frontend calculations, and UI layout.
+
+## Deployment Considerations
+
+A production deployment should provide:
+
+- HTTPS through a TLS-terminating reverse proxy.
+- Secure server-side credential storage.
+- Persistent storage for SQLite.
+- Restricted application access.
+- Protected database backups.
+- Appropriate provider permissions.
+
+Run a single backend instance against a given SQLite database.
+
+The repository does not include deployment infrastructure or production credentials.
+
+## Backup and Restore
+
+Stop the backend before copying the SQLite database and its corresponding WAL/SHM files.
+
+Restore the database only while the backend is stopped.
+
+Do not run multiple backend processes against the same SQLite database.
+
+## Copyright and Usage
+
+Copyright © 2026 Ravitej Mulay. All rights reserved.
+
+This repository is published for public viewing and reference purposes only.
+
+No license is granted to use, reproduce, modify, distribute, sublicense, or commercially exploit this software without prior written permission from the copyright holder.
+
+Third-party dependencies remain subject to their respective licenses.

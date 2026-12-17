@@ -4,14 +4,14 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test ../frontend/chart-adapter.test.js ../frontend/dashboard-view.test.js ../frontend/engine.test.js ../frontend/engine-controlled-levels.test.js ../frontend/page-isolation.test.js ../frontend/theme.test.js src/*.test.js src/market-data/*.test.js src/market-data/upstox-v3/*.test.js src/persistence/*.test.js",
+    "test": "node --test ../frontend/chart-adapter.test.js ../frontend/dashboard-view.test.js ../frontend/engine.test.js ../frontend/engine-controlled-levels.test.js ../frontend/mobile-layout.test.js ../frontend/page-isolation.test.js ../frontend/theme.test.js src/*.test.js src/market-data/*.test.js src/market-data/upstox-v3/*.test.js src/persistence/*.test.js",
     "start": "node --env-file=.env src/server.js",
     "dev": "nodemon --exec 'node --env-file=.env' src/server.js",
     "diagnose:password-hash": "node scripts/password-hash-diagnostic.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "engines": { "node": ">=24.0.0" },
   "type": "commonjs",
   "dependencies": {
@@ -21,6 +21,6 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "3.1.11"
   }
 }

@@ -69,8 +69,22 @@ class MarketDataService {
         return;
       }
       if (timestamp >= sessionCloseTimestamp) {
-        this.#restoreCurrentPersistedSession(); this.session.closeIfPast(timestamp); this.client.disconnect();
-        this.#status(SERVICE_STATES.MARKET_CLOSED, { recoveryComplete: true, message: 'NSE regular session has closed. Final current-date canonical data remains available.' });
+        // Upstox intraday V3 is the verified source for the current India date,
+        // including after the regular session closes. Date-range history remains
+        // available for explicitly requested older dates, not current recovery.
+        this.#status(SERVICE_STATES.RECOVERING, { recoveryComplete: false, message: 'Recovering finalized candles for the closed current-date NSE session.' });
+        const historical = await this.#currentSessionIntraday();
+        if (this.stopped) return;
+        const finalizedHistorical = historical.filter(candle => candle.timestamp >= sessionStartTimestamp && candle.timestamp < sessionCloseTimestamp).map(candle => ({ ...candle, finalizedAt: new Date(this.now()).toISOString() }));
+        const reconciliation = await this.#reconcile({ sessionDate, sessionStartTimestamp, sessionCloseTimestamp, historical: finalizedHistorical, cutoff: sessionCloseTimestamp });
+        this.session.closeIfPast(timestamp); this.client.disconnect();
+        if (reconciliation.gapCount) {
+          this.#status(SERVICE_STATES.RECOVERY_REQUIRED, { recoveryComplete: false, message: 'Closed-session historical recovery has unresolved completed-minute gaps. Retrying provider backfill.' });
+          this.#scheduleRecovery();
+        } else {
+          this.#cancelRecovery(); this.recoveryAttempt = 0;
+          this.#status(SERVICE_STATES.MARKET_CLOSED, { recoveryComplete: true, message: 'NSE regular session has closed; final current-date canonical data was reconciled from historical candles.' });
+        }
         return;
       }
       this.#status(SERVICE_STATES.RECOVERING, { recoveryComplete: false, message: 'Verifying the current NSE market session.' });
@@ -87,7 +101,7 @@ class MarketDataService {
       // A recovery retry may run while an existing healthy socket is connected;
       // the transport client makes that connect call a no-op in that case.
       await this.client.connect();
-      const historical = await this.historicalClient.intraday(this.instrumentKey);
+      const historical = await this.#currentSessionIntraday();
       // Shutdown is allowed to close SQLite while an HTTP request is pending.
       // Never reconcile or schedule new work after that lifecycle generation ends.
       if (this.stopped) return;
@@ -183,6 +197,11 @@ class MarketDataService {
     });
     return { gapCount: gaps.length, candleCount: canonical.length };
     } finally { this.reconciling = false; this.#runRetentionCleanup(); }
+  }
+  async #currentSessionIntraday() {
+    // Current-date recovery always uses the verified intraday V3 endpoint. The
+    // historical date-range client remains available for explicit older dates.
+    return this.historicalClient.intraday(this.instrumentKey);
   }
   async #marketOpen(timestamp) {
     if (!this.marketInformationClient) return { open: true };

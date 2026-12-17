@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'); const assert = require('node:assert/strict'); const fs = require('node:fs'); const vm = require('node:vm');
-const { chartData, formatChartTime, candleForLevel, dataChange, nextBarSpacing, tooltipData } = require('./chart-adapter');
+const { chartData, formatChartTime, candleForLevel, dataChange, nextBarSpacing, visibleCandleRange, tooltipData } = require('./chart-adapter');
 
 test('loads as a browser script alongside dashboard-view without redeclaring its global binding', () => {
   const context = { window: {} }; vm.createContext(context);
@@ -16,6 +16,8 @@ test('maps only completed analysis OHLC timestamps into Lightweight Charts epoch
 test('formats UTC epoch seconds as India market time for the chart axis without altering the timestamp', () => {
   const timestamp = Date.UTC(2025, 0, 15, 4, 0) / 1000;
   assert.match(formatChartTime(timestamp), /15 Jan.*09:30/);
+  assert.match(formatChartTime(timestamp, true), /09:30/);
+  assert.doesNotMatch(formatChartTime(timestamp, true), /Jan/);
   assert.equal(timestamp, Date.UTC(2025, 0, 15, 4, 0) / 1000);
 });
 test('identifies every confirmed level through its exact source candle, including highs formed in the second minute of a two-minute pair', () => {
@@ -44,6 +46,12 @@ test('filters invalid OHLC, sorts timestamps, and resolves duplicate 2-minute ti
 });
 test('chart zoom changes only viewport bar spacing and never the candle interval/data', () => {
   assert.equal(nextBarSpacing(6, 'in'), 8); assert.equal(nextBarSpacing(2, 'out'), 2); assert.equal(nextBarSpacing(30, 'in'), 30);
+});
+test('mobile chart viewport keeps a recent, pannable candle window without changing chart data', () => {
+  assert.deepEqual(visibleCandleRange(100), { from: 64, to: 102 });
+  assert.deepEqual(visibleCandleRange(12), { from: 0, to: 14 });
+  assert.deepEqual(visibleCandleRange(100, 20), { from: 80, to: 102 });
+  assert.equal(visibleCandleRange(0), null);
 });
 test('uses incremental updates only for an unchanged valid chart prefix', () => {
   const original = chartData([{ timestamp: 0, open: 100, high: 102, low: 99, close: 101 }]);
